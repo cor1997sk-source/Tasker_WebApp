@@ -1,4 +1,4 @@
-# Tracker
+# Tasker Web App
 
 A tiny task progress dashboard. Pure Python standard library — no `pip install` needed.
 Works on Windows and Linux with Python 3.8+.
