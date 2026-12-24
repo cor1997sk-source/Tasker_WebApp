@@ -1,0 +1,1288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracker</title>
+<style>
+  /* Theme: follows the system unless the toggle sets data-theme="light"|"dark" on <html>. */
+  :root {
+    color-scheme: light;
+    --bg: #f4f6fb; --card: #ffffff; --text: #1d2433; --muted: #6b7385;
+    --border: #e2e6ef; --accent: #3b6cf6; --accent-2: #5b8bff;
+    --done: #1f9d61; --track: #e8ecf4; --danger: #d64545;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #12151c; --card: #1b2029; --text: #e7eaf0; --muted: #9aa3b5;
+      --border: #2a3140; --accent: #5b8bff; --accent-2: #7ea4ff;
+      --done: #3cc283; --track: #2a3140; --danger: #ef6b6b;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #12151c; --card: #1b2029; --text: #e7eaf0; --muted: #9aa3b5;
+    --border: #2a3140; --accent: #5b8bff; --accent-2: #7ea4ff;
+    --done: #3cc283; --track: #2a3140; --danger: #ef6b6b;
+  }
+  body, .card, .hbtn, input, select { transition: background-color .25s, color .25s, border-color .25s; }
+  .themebtn { width: 36px; padding: 0; justify-content: center; height: 33px; }
+  .themebtn svg { width: 17px; height: 17px; }
+  .themebtn .sun { display: none; }
+  :root.is-dark .themebtn .sun { display: block; }
+  :root.is-dark .themebtn .moon { display: none; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 16px 60px; }
+  svg.i { width: 15px; height: 15px; flex-shrink: 0; }
+
+  /* header */
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  h1 { font-size: 26px; margin: 0; flex: 1; white-space: nowrap; }
+  .ver {
+    font-size: 13px; font-weight: 600; color: var(--accent); vertical-align: middle;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    padding: 3px 9px; border-radius: 99px; margin-left: 8px;
+  }
+  .hbtn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
+    border-radius: 8px; border: 1px solid var(--border); background: var(--card);
+    color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; text-decoration: none;
+  }
+  .hbtn:hover { color: var(--text); }
+  .hbtn.on { color: var(--danger); border-color: var(--danger); }
+
+  /* export dropdown */
+  .menu { position: relative; }
+  .menu summary { list-style: none; }
+  .menu summary::-webkit-details-marker { display: none; }
+  .menu .items {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; min-width: 150px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 6px; box-shadow: 0 10px 30px -12px rgba(0,0,0,.35);
+  }
+  .menu .items a {
+    display: block; padding: 7px 10px; border-radius: 6px; color: var(--text);
+    text-decoration: none; font-size: 14px;
+  }
+  .menu .items a:hover { background: var(--track); }
+  .menu .items small { color: var(--muted); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px; margin-bottom: 20px;
+  }
+  h2 { font-size: 16px; margin: 0 0 14px; }
+
+  /* counters */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .stat {
+    position: relative; overflow: hidden; border-radius: 14px; padding: 16px 18px;
+    color: #fff; box-shadow: 0 8px 22px -10px var(--shadow); transition: transform .2s;
+  }
+  .stat:hover { transform: translateY(-2px); }
+  .stat::after {
+    content: ""; position: absolute; right: -28px; top: -28px; width: 100px; height: 100px;
+    border-radius: 50%; background: rgba(255,255,255,.14);
+  }
+  .stat .v { font-size: 34px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; opacity: .9; }
+  .stat.s1 { background: linear-gradient(135deg, #4f7cff, #6a4dff); --shadow: #4f7cff; }
+  .stat.s2 { background: linear-gradient(135deg, #17b26a, #0e9384); --shadow: #17b26a; }
+  .stat.s3 { background: linear-gradient(135deg, #f79009, #ef6820); --shadow: #f79009; }
+  .stat.s4 { background: linear-gradient(135deg, #ee46bc, #9e4cf5); --shadow: #ee46bc;
+             display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ring { width: 54px; height: 54px; flex-shrink: 0; position: relative; z-index: 1; }
+  .ring circle { fill: none; stroke-width: 6; }
+  .ring .bg { stroke: rgba(255,255,255,.28); }
+  .ring .fg { stroke: #fff; stroke-linecap: round; transition: stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1); }
+  .bump { animation: bump .35s ease; }
+  @keyframes bump { 50% { transform: scale(1.12); } }
+
+  /* fun counter clicks */
+  .stat[data-fun] { cursor: pointer; user-select: none; }
+  .stat[data-fun]:active { transform: scale(.96); }
+  .stat[data-fun]:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+  .stat.jelly { animation: jelly .6s ease; }
+  @keyframes jelly {
+    0% { transform: scale(1, 1); } 30% { transform: scale(1.18, .82); } 45% { transform: scale(.86, 1.14); }
+    60% { transform: scale(1.06, .94); } 75% { transform: scale(.98, 1.02); } 100% { transform: scale(1, 1); }
+  }
+  .stat.tada { animation: tada .8s ease; }
+  @keyframes tada {
+    0% { transform: scale(1); } 10%, 20% { transform: scale(.92) rotate(-4deg); }
+    30%, 50%, 70%, 90% { transform: scale(1.08) rotate(4deg); } 40%, 60%, 80% { transform: scale(1.08) rotate(-4deg); }
+    100% { transform: scale(1) rotate(0); }
+  }
+  .stat.launch { animation: launch .7s cubic-bezier(.3,0,.3,1); }
+  @keyframes launch {
+    0% { transform: translateY(0); } 15% { transform: translateY(4px) scale(1.03, .95); }
+    20%, 30%, 40% { transform: translateY(2px) translateX(-2px); } 25%, 35% { transform: translateY(2px) translateX(2px); }
+    65% { transform: translateY(-16px); } 100% { transform: translateY(0); }
+  }
+  .stat.spin .ring { animation: spin .9s cubic-bezier(.4,0,.2,1); }
+  @keyframes spin { to { transform: rotate(720deg); } }
+  #fx { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 60; }
+  #fx > * { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+  #fx .confetti { width: 9px; height: 14px; border-radius: 2px; }
+  #fx .emoji { font-size: 30px; line-height: 1; }
+  @media (max-width: 720px) { .stats { grid-template-columns: 1fr 1fr; } }
+
+  /* priorities (Jira-style arrows) */
+  :root { --p-highest: #cd1317; --p-high: #e9494a; --p-medium: #e97f33; --p-low: #2d8738; --p-lowest: #57a55a; }
+  :root.is-dark { --p-highest: #ff5c5c; --p-high: #ff7b6b; --p-medium: #ffa04d; --p-low: #4cc35e; --p-lowest: #7fd685; }
+  .pi { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .pi.highest { stroke: var(--p-highest); } .pi.high { stroke: var(--p-high); } .pi.medium { stroke: var(--p-medium); }
+  .pi.low { stroke: var(--p-low); } .pi.lowest { stroke: var(--p-lowest); }
+  .prio-btn {
+    width: 28px; height: 28px; border-radius: 6px; border: 1px solid transparent; background: transparent;
+    display: grid; place-items: center; cursor: pointer; flex-shrink: 0; padding: 0;
+  }
+  .prio-btn:hover { border-color: var(--border); background: var(--track); }
+  .prio-menu {
+    position: fixed; z-index: 40; min-width: 150px; padding: 6px; display: none;
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 10px 30px -12px rgba(0,0,0,.4);
+  }
+  .prio-menu.open { display: block; }
+  .prio-menu button {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0;
+    border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
+  }
+  .prio-menu button:hover, .prio-menu button.cur { background: var(--track); }
+
+  /* priority strip on the dashboard */
+  .pwrap { margin: -8px 0 16px; }
+  .ptoggle {
+    display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px 4px 4px; border: 0; border-radius: 6px;
+    background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .ptoggle:hover { color: var(--text); background: var(--track); }
+  .ptoggle svg { transition: transform .2s; }
+  .ptoggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+  .pstrip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 8px; }
+  .pstrip[hidden] { display: none; }
+  .pstrip:not([hidden]) { animation: drop .25s ease; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+  .pchip {
+    display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    font: inherit; font-size: 14px; cursor: pointer; text-align: left; transition: transform .15s, border-color .2s;
+  }
+  .pchip:hover { transform: translateY(-1px); border-color: var(--pc); }
+  .pchip .pi { width: 20px; height: 20px; }
+  .pchip .lbl { flex: 1; font-weight: 600; }
+  .pchip .num { font-size: 18px; font-weight: 800; color: var(--pc); font-variant-numeric: tabular-nums; }
+  .pchip.active { border-color: var(--pc); box-shadow: inset 0 0 0 1px var(--pc); background: color-mix(in srgb, var(--pc) 10%, var(--card)); }
+  @media (max-width: 720px) { .pstrip { grid-template-columns: repeat(3, 1fr); } }
+
+  /* pager */
+  .pager { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .pager:empty { display: none; }
+  .pager .info { flex: 1; font-size: 13px; color: var(--muted); min-width: 140px; }
+  .pager button {
+    min-width: 34px; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .pager button:hover:not(:disabled) { border-color: var(--accent); }
+  .pager button.cur { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .pager button:disabled { opacity: .45; cursor: default; }
+  .pager .gap { color: var(--muted); padding: 0 2px; }
+
+  /* main layout: list + calendar */
+  .main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+  .main > .card { margin-bottom: 0; }
+  @media (max-width: 900px) { .main { grid-template-columns: 1fr; } }
+  .main + .card { margin-top: 20px; }
+
+  /* toolbar */
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .search { flex: 1 1 100%; position: relative; }
+  .toolbar select { flex: 1 1 auto; min-width: 0; }
+  .toolbar { align-items: center; }
+  .toolbar select { padding: 8px 6px; }
+  .ctl { white-space: nowrap; }
+  .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  .search input { padding-left: 32px; }
+  .ctl { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  select {
+    padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 14px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .dirbtn {
+    width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); cursor: pointer; display: grid; place-items: center;
+  }
+  .dirbtn svg { transition: transform .2s; }
+  .dirbtn.desc svg { transform: rotate(180deg); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; margin-bottom: 12px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
+    padding: 4px 6px 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 600;
+  }
+  .chip button {
+    border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 16px;
+    width: 22px; height: 22px; border-radius: 50%; line-height: 1;
+  }
+  .chip button:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+  /* form */
+  form#form { display: grid; grid-template-columns: 2fr 1.1fr 1fr 1fr auto; gap: 12px; align-items: end; }
+  form#form select { width: 100%; padding: 9px 10px 9px 34px; }
+  .prio-pick { position: relative; }
+  .prio-pick #prioIcon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); display: flex; pointer-events: none; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input {
+    width: 100%; padding: 9px 11px; border-radius: 8px; font: inherit;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button.primary {
+    padding: 10px 18px; border: 0; border-radius: 8px; cursor: pointer;
+    background: var(--accent); color: #fff; font: inherit; font-weight: 600;
+  }
+  button.primary:hover { background: var(--accent-2); }
+  .err { color: var(--danger); font-size: 13px; margin-top: 10px; min-height: 1em; }
+  @media (max-width: 640px) { form#form { grid-template-columns: 1fr 1fr; } form#form .name { grid-column: 1 / -1; } }
+
+  /* groups */
+  .ghead {
+    display: flex; align-items: center; gap: 10px; margin: 18px 0 4px;
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  }
+  .ghead:first-child { margin-top: 0; }
+  .ghead::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+  .ghead .n {
+    background: var(--track); color: var(--text); border-radius: 99px; padding: 0 8px;
+    font-size: 11px; letter-spacing: 0;
+  }
+
+  /* tasks */
+  .task { padding: 14px 0; border-top: 1px solid var(--border); }
+  .ghead + .task, #list > .task:first-child { border-top: 0; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .info { flex: 1; min-width: 0; }
+  .tname { font-weight: 600; overflow-wrap: anywhere; }
+  .tname mark { background: color-mix(in srgb, #f7c600 45%, transparent); color: inherit; border-radius: 3px; }
+  .meta { font-size: 13px; color: var(--muted); }
+  .meta .late { color: var(--danger); }
+  .pct { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 56px; text-align: right; }
+
+  .bar { height: 14px; background: var(--track); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .fill {
+    height: 100%; width: 0; border-radius: 99px;
+    /* --c1/--c2 are set per task from its id, so each bar keeps its own colour */
+    background-color: var(--c1, var(--accent));
+    background-image:
+      linear-gradient(45deg, rgba(255,255,255,.22) 25%, transparent 25%,
+        transparent 50%, rgba(255,255,255,.22) 50%, rgba(255,255,255,.22) 75%, transparent 75%),
+      linear-gradient(90deg, var(--c1, var(--accent)), var(--c2, var(--accent-2)));
+    background-size: 28px 28px, 100% 100%;
+    animation: move 1s linear infinite;
+    transition: width .5s cubic-bezier(.2,.8,.2,1);
+    box-shadow: 0 0 10px -2px var(--c1, transparent);
+  }
+  .fill.complete { animation: none; }
+  @keyframes move { from { background-position: 0 0, 0 0; } to { background-position: 28px 0, 0 0; } }
+  @media (prefers-reduced-motion: reduce) { .fill, .bump { animation: none; transition: none; } }
+
+  .icon {
+    width: 38px; height: 38px; border-radius: 50%; border: 0; cursor: pointer;
+    display: grid; place-items: center; flex-shrink: 0; font: inherit;
+  }
+  .icon { padding: 0; }
+  .icon .ico { display: block; }
+  .plus { background: var(--accent); color: #fff; transition: transform .12s, background-color .2s; }
+  .plus:hover { background: var(--accent-2); transform: scale(1.06); }
+  .plus:active { transform: scale(.94); }
+  .plus:disabled { background: var(--done); cursor: default; transform: none; }
+  .plus.pop { animation: pop .35s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes pop { 0% { transform: scale(.8); } 60% { transform: scale(1.18) rotate(90deg); } 100% { transform: scale(1) rotate(90deg); } }
+  .bar.pulse { animation: barPulse .45s ease-out; }
+  @keyframes barPulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c1) 70%, transparent); }
+                        100% { box-shadow: 0 0 0 7px transparent; } }
+  .pct.flash { animation: pctFlash .45s ease-out; }
+  @keyframes pctFlash { 40% { transform: scale(1.25); color: var(--c1); } }
+  #fx .ripple { width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--c1); }
+  #fx .plusone { font-weight: 800; font-size: 16px; color: var(--c1); text-shadow: 0 1px 0 rgba(0,0,0,.15); white-space: nowrap; }
+  #fx .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .ghost { background: transparent; color: var(--muted); width: 30px; height: 30px; font-size: 16px; }
+  .ghost:hover { background: var(--track); color: var(--text); }
+  .del { color: var(--danger); display: none; }
+  .del:hover { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  body.unlocked .del { display: grid; }
+  .empty { color: var(--muted); text-align: center; padding: 20px 0; }
+
+  /* calendar */
+  .cal-head { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+  .cal-head h2 { margin: 0; flex: 1; }
+  .navbtn {
+    width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); cursor: pointer; display: grid; place-items: center;
+  }
+  .navbtn:hover { border-color: var(--accent); }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal .wd { font-size: 11px; font-weight: 600; color: var(--muted); text-align: center; padding-bottom: 2px; }
+  .day {
+    position: relative; aspect-ratio: 1; border-radius: 8px; border: 1px solid transparent;
+    background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: default;
+    display: grid; place-items: center; padding: 0;
+  }
+  .day.today { border-color: var(--accent); font-weight: 700; }
+  .day.has { cursor: pointer; color: #fff; font-weight: 700; }
+  .day.l1 { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .day.l2 { background: color-mix(in srgb, var(--accent) 70%, transparent); }
+  .day.l3 { background: var(--accent); }
+  .day.has:hover { transform: scale(1.08); }
+  .day.sel { outline: 3px solid #f79009; outline-offset: 1px; }
+  .day .cnt {
+    position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px;
+    border-radius: 99px; background: #f79009; color: #fff; font-size: 10px; line-height: 16px;
+  }
+  .cal-foot { margin-top: 12px; font-size: 13px; color: var(--muted); }
+
+  /* dialog + toast */
+  dialog {
+    border: 1px solid var(--border); border-radius: 14px; padding: 22px; width: min(340px, 92vw);
+    background: var(--card); color: var(--text);
+  }
+  dialog::backdrop { background: rgba(10, 14, 22, .45); }
+  dialog h3 { margin: 0 0 4px; font-size: 17px; }
+  dialog p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  dialog input { font-size: 20px; letter-spacing: .3em; text-align: center; }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .btn-plain { padding: 9px 14px; border-radius: 8px; border: 1px solid var(--border);
+               background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+  .shake { animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0;
+    background: #1d2433; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px;
+    box-shadow: 0 10px 30px -10px rgba(0,0,0,.5); transition: opacity .25s, transform .25s;
+    pointer-events: none; max-width: calc(100vw - 32px); z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.bad { background: var(--danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span id="appName">Tracker</span><span class="ver" id="ver"></span></h1>
+    <button class="hbtn" id="importBtn" type="button">
+      <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5M5 21h14"/></svg>
+      Import
+    </button>
+    <input type="file" id="importFile" accept=".json,.csv,application/json,text/csv" hidden>
+    <details class="menu" id="exportMenu">
+      <summary class="hbtn">
+        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+        Export
+      </summary>
+      <div class="items">
+        <a href="/api/export?format=json" download>JSON <small>.json</small></a>
+        <a href="/api/export?format=csv" download>CSV <small>.csv (Excel)</small></a>
+      </div>
+    </details>
+    <button class="hbtn" id="lockBtn" type="button"></button>
+    <button class="hbtn themebtn" id="themeBtn" type="button" aria-label="Toggle dark mode">
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </header>
+
+  <div class="stats">
+    <div class="stat s1" data-fun="confetti" role="button" tabindex="0" title="Click me!"><div class="v" id="cTasks">0</div><div class="k">Tasks</div></div>
+    <div class="stat s2" data-fun="trophies" role="button" tabindex="0" title="Click me!"><div class="v" id="cDone">0</div><div class="k">Completed</div></div>
+    <div class="stat s3" data-fun="rockets" role="button" tabindex="0" title="Click me!"><div class="v" id="cProg">0</div><div class="k">In progress</div></div>
+    <div class="stat s4" data-fun="sparkles" role="button" tabindex="0" title="Click me!">
+      <div><div class="v" id="cOverall">0%</div><div class="k">Overall</div></div>
+      <svg class="ring" viewBox="0 0 54 54" aria-hidden="true">
+        <circle class="bg" cx="27" cy="27" r="22"/>
+        <circle class="fg" id="ring" cx="27" cy="27" r="22" transform="rotate(-90 27 27)"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="pwrap">
+    <button class="ptoggle" id="pToggle" type="button" aria-expanded="false" aria-controls="pstrip">
+      <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+      <span>Show priority counts</span>
+    </button>
+    <div class="pstrip" id="pstrip" hidden></div>
+  </div>
+
+  <div class="main">
+    <div class="card">
+      <div class="toolbar">
+        <div class="search">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="q" type="search" placeholder="Search tasks" aria-label="Search tasks">
+        </div>
+        <select id="status" aria-label="Filter by status" title="Filter by status">
+          <option value="all">All statuses</option>
+          <option value="todo">Not started</option>
+          <option value="progress">In progress</option>
+          <option value="done">Completed</option>
+        </select>
+        <select id="prioFilter" aria-label="Filter by priority" title="Filter by priority">
+          <option value="">All priorities</option>
+          <option value="highest">⇈ Highest</option>
+          <option value="high">↑ High</option>
+          <option value="medium">= Medium</option>
+          <option value="low">↓ Low</option>
+          <option value="lowest">⇊ Lowest</option>
+        </select>
+        <select id="group" aria-label="Group tasks" title="Group tasks">
+          <option value="none">No grouping</option>
+          <option value="date">Group: Creation date</option>
+          <option value="pct">Group: Percentage</option>
+          <option value="priority">Group: Priority</option>
+        </select>
+        <select id="sort" aria-label="Sort tasks" title="Sort tasks">
+          <option value="created">Sort: Date created</option>
+          <option value="name">Sort: Name</option>
+          <option value="priority">Sort: Priority</option>
+        </select>
+        <button class="dirbtn" id="dir" type="button" title="Toggle sort direction">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+        </button>
+      </div>
+      <div id="dayChip"></div>
+      <div id="list"></div>
+      <div class="pager" id="pager"></div>
+    </div>
+
+    <div class="card">
+      <div class="cal-head">
+        <h2 id="calTitle"></h2>
+        <button class="navbtn" id="calPrev" type="button" title="Previous month">&#8249;</button>
+        <button class="navbtn" id="calToday" type="button" title="This month" style="width:auto;padding:0 8px;font-size:12px">Today</button>
+        <button class="navbtn" id="calNext" type="button" title="Next month">&#8250;</button>
+      </div>
+      <div class="cal" id="cal"></div>
+      <div class="cal-foot" id="calFoot"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>New task</h2>
+    <form id="form" autocomplete="off">
+      <div class="name"><label for="name">Task name</label><input id="name" required maxlength="200"></div>
+      <div><label for="prio">Priority</label>
+        <div class="prio-pick">
+          <span id="prioIcon"></span>
+          <select id="prio">
+            <option value="highest">⇈ Highest</option>
+            <option value="high">↑ High</option>
+            <option value="medium" selected>= Medium</option>
+            <option value="low">↓ Low</option>
+            <option value="lowest">⇊ Lowest</option>
+          </select>
+        </div>
+      </div>
+      <div><label for="total">Total number</label><input id="total" type="number" min="1" step="1" required></div>
+      <div><label for="days">Estimated days</label><input id="days" type="number" min="1" step="1" required></div>
+      <button class="primary" type="submit">Add task</button>
+    </form>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <h3>Unlock delete</h3>
+    <p>Enter the passcode to enable deleting tasks.</p>
+    <input id="pass" type="password" inputmode="numeric" autocomplete="off" aria-label="Passcode">
+    <div class="err" id="passErr"></div>
+    <div class="dlg-actions">
+      <button class="btn-plain" type="button" id="dlgCancel">Cancel</button>
+      <button class="primary" type="submit">Unlock</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<div id="fx" aria-hidden="true"></div>
+<div class="prio-menu" id="prioMenu" role="menu"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let tasks = [];
+let cfg = { app_name: "Tracker", version: "", increment_step: 1 };
+let passcode = null; // held in memory only; cleared on lock or page reload
+
+// List view state. status/group/sort/dir are remembered per browser.
+const view = { q: "", day: null, prio: null, page: 1, status: "all", group: "none", sort: "created", dir: "desc" };
+try { Object.assign(view, JSON.parse(localStorage.getItem("tracker.view") || "{}"), { q: "", day: null, prio: null, page: 1 }); } catch (e) {}
+const saveView = () => {
+  try { localStorage.setItem("tracker.view", JSON.stringify({ status: view.status, group: view.group, sort: view.sort, dir: view.dir })); } catch (e) {}
+};
+
+// ---- priorities (Jira-style) ----
+const PRIOS = [
+  { key: "highest", label: "Highest", path: "M4 8.5L8 4.5l4 4M4 12.5l4-4 4 4" },
+  { key: "high",    label: "High",    path: "M4 10.5l4-4 4 4" },
+  { key: "medium",  label: "Medium",  path: "M4 6.5h8M4 10h8" },
+  { key: "low",     label: "Low",     path: "M4 6l4 4 4-4" },
+  { key: "lowest",  label: "Lowest",  path: "M4 3.5l4 4 4-4M4 7.5l4 4 4-4" },
+];
+const PRIO = Object.fromEntries(PRIOS.map((p, i) => [p.key, { ...p, rank: i }]));
+const prioOf = (t) => PRIO[t.priority] || PRIO.medium;
+const prioIcon = (key) => `<svg class="pi ${key}" viewBox="0 0 16 16" aria-hidden="true"><path d="${PRIO[key].path}"/></svg>`;
+const statusOf = (t) => (t.done >= t.total ? "done" : t.done > 0 ? "progress" : "todo");
+
+const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+let calMonth = (() => { const d = today0(); d.setDate(1); return d; })();
+
+const LOCK_SVG = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const UNLOCK_SVG = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
+
+async function api(method, url, body, headers = {}) {
+  const res = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json", ...headers },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json();
+  if (!res.ok) throw Object.assign(new Error(data.error || "Request failed"), { status: res.status });
+  return data;
+}
+
+// ---- helpers ----
+const pct = (t) => (t.total ? (t.done / t.total) * 100 : 0);
+const fmtPct = (p) => (p === 100 || p === 0 ? p.toFixed(0) : p.toFixed(1)) + "%";
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const parseDay = (s) => new Date(s + "T00:00:00");
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function highlight(name, q) {
+  if (!q) return esc(name);
+  const i = name.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return esc(name);
+  return esc(name.slice(0, i)) + "<mark>" + esc(name.slice(i, i + q.length)) + "</mark>" + esc(name.slice(i + q.length));
+}
+
+function friendlyDate(s) {
+  const d = parseDay(s), diff = Math.round((today0() - d) / 86400000);
+  const label = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  return diff === 0 ? `Today · ${label}` : diff === 1 ? `Yesterday · ${label}` : label;
+}
+
+function dueInfo(t) {
+  const due = parseDay(t.created); due.setDate(due.getDate() + t.days);
+  const left = Math.round((due - today0()) / 86400000);
+  const dueStr = due.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const added = parseDay(t.created).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const est = `Added ${added} · est. ${plural(t.days, "day")}`;
+  if (t.done >= t.total) return `${est} · completed`;
+  if (left < 0) return `${est} · due ${dueStr} · <span class="late">${plural(-left, "day")} overdue</span>`;
+  return `${est} · due ${dueStr} · ${plural(left, "day")} left`;
+}
+
+function toast(msg, bad) {
+  const el = $("#toast");
+  el.textContent = msg; el.classList.toggle("bad", !!bad); el.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 3500);
+}
+
+// ---- counters ----
+const RING_LEN = 2 * Math.PI * 22;
+$("#ring").style.strokeDasharray = RING_LEN;
+$("#ring").style.strokeDashoffset = RING_LEN;
+
+function setCounter(el, text) {
+  if (el.textContent === text) return;
+  el.textContent = text;
+  el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
+}
+
+function renderSummary() {
+  const total = tasks.reduce((a, t) => a + t.total, 0);
+  const done = tasks.reduce((a, t) => a + t.done, 0);
+  const overall = total ? (done / total) * 100 : 0;
+  setCounter($("#cTasks"), String(tasks.length));
+  setCounter($("#cDone"), String(tasks.filter((t) => t.done >= t.total).length));
+  setCounter($("#cProg"), String(tasks.filter((t) => t.done > 0 && t.done < t.total).length));
+  setCounter($("#cOverall"), fmtPct(overall));
+  $("#ring").style.strokeDashoffset = RING_LEN * (1 - overall / 100);
+}
+
+// ---- dark mode ----
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+let theme = null; // "light" | "dark" | null (= follow the system)
+try { theme = localStorage.getItem("tracker.theme"); } catch (e) {}
+
+function applyTheme() {
+  const root = document.documentElement;
+  if (theme === "light" || theme === "dark") root.dataset.theme = theme;
+  else delete root.dataset.theme;
+  const dark = theme ? theme === "dark" : darkQuery.matches;
+  root.classList.toggle("is-dark", dark);
+  $("#themeBtn").title = dark ? "Switch to light mode" : "Switch to dark mode";
+}
+$("#themeBtn").onclick = () => {
+  theme = document.documentElement.classList.contains("is-dark") ? "light" : "dark";
+  try { localStorage.setItem("tracker.theme", theme); } catch (e) {}
+  applyTheme();
+};
+darkQuery.addEventListener("change", applyTheme);
+applyTheme();
+
+// ---- fun counter clicks ----
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+function particle(cls, content, keyframes, duration, delay = 0) {
+  if (reduceMotion) return;
+  const el = document.createElement("div");
+  el.className = cls;
+  if (content.startsWith("#") || content.startsWith("hsl")) el.style.background = content;
+  else el.textContent = content;
+  $("#fx").appendChild(el);
+  const anim = el.animate(keyframes, { duration, delay, easing: "linear", fill: "both" });
+  anim.onfinish = () => el.remove();
+}
+
+function center(el) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, r };
+}
+
+// Tasks: confetti cannon out of the tile.
+function fxConfetti(tile, count = 90) {
+  const { x, y } = center(tile);
+  for (let i = 0; i < count; i++) {
+    const ang = rand(-Math.PI * 0.95, -Math.PI * 0.05); // upward fan
+    const speed = rand(250, 650);
+    const vx = Math.cos(ang) * speed, vy = Math.sin(ang) * speed;
+    const spin = rand(-900, 900), T = rand(1.4, 2.2), g = 900;
+    const frames = [];
+    for (let s = 0; s <= 10; s++) {
+      const t = (s / 10) * T;
+      frames.push({
+        transform: `translate(${x + vx * t}px, ${y + vy * t + 0.5 * g * t * t}px) rotate(${spin * t}deg) rotateX(${spin * t * 2}deg)`,
+        opacity: s > 7 ? 1 - (s - 7) / 3 : 1,
+      });
+    }
+    particle("confetti", `hsl(${Math.floor(rand(0, 360))} 90% 60%)`, frames, T * 1000);
+  }
+}
+
+// Completed: trophies and party emoji rain down the screen.
+function fxRain(emojis, count) {
+  const H = innerHeight;
+  for (let i = 0; i < count; i++) {
+    const x = rand(0, innerWidth - 30), drift = rand(-60, 60), rot = rand(-200, 200);
+    particle("emoji", pick(emojis), [
+      { transform: `translate(${x}px, -50px) rotate(0)` },
+      { transform: `translate(${x + drift}px, ${H + 50}px) rotate(${rot}deg)` },
+    ], rand(1600, 2800), rand(0, 900));
+  }
+}
+
+// In progress: rockets blast off from the tile.
+function fxRockets(tile) {
+  const { r } = center(tile);
+  for (let i = 0; i < 12; i++) {
+    const x = rand(r.left, r.right - 30), y = r.top;
+    const wob = rand(-40, 40);
+    particle("emoji", "🚀", [
+      { transform: `translate(${x}px, ${y}px) rotate(-45deg) scale(.6)`, opacity: 0 },
+      { transform: `translate(${x + wob * 0.3}px, ${y - 40}px) rotate(-45deg) scale(1)`, opacity: 1, offset: 0.15 },
+      { transform: `translate(${x + wob}px, ${-80}px) rotate(-45deg) scale(1.3)`, opacity: 1 },
+    ], rand(900, 1500), rand(0, 500));
+    // smoke puffs left behind
+    particle("emoji", "💨", [
+      { transform: `translate(${x}px, ${y + 10}px) scale(.4)`, opacity: .9 },
+      { transform: `translate(${x + rand(-20, 20)}px, ${y + 30}px) scale(1.4)`, opacity: 0 },
+    ], 900, rand(0, 500));
+  }
+}
+
+// Overall: ring spins and sparkles/hearts float up and fade.
+function fxSparkles(tile) {
+  const { r } = center(tile);
+  const emojis = ["✨", "💖", "⭐", "💜", "🌟"];
+  for (let i = 0; i < 28; i++) {
+    const x = rand(r.left, r.right - 30), y = rand(r.top, r.bottom - 20);
+    const rise = rand(120, 280), sway = rand(-50, 50);
+    particle("emoji", pick(emojis), [
+      { transform: `translate(${x}px, ${y}px) scale(.3)`, opacity: 0 },
+      { transform: `translate(${x + sway / 2}px, ${y - rise / 3}px) scale(1.1)`, opacity: 1, offset: 0.3 },
+      { transform: `translate(${x + sway}px, ${y - rise}px) scale(.8)`, opacity: 0 },
+    ], rand(1200, 2000), rand(0, 400));
+  }
+}
+
+function overallMessage() {
+  const total = tasks.reduce((a, t) => a + t.total, 0);
+  const p = total ? (tasks.reduce((a, t) => a + t.done, 0) / total) * 100 : 0;
+  if (!tasks.length) return "Add a task and let's get this party started ✨";
+  if (p >= 100) return "100%! Absolute legend 🏆";
+  if (p >= 75) return `${fmtPct(p)} — the finish line is in sight! 🏁`;
+  if (p >= 50) return `${fmtPct(p)} — over halfway there 💪`;
+  if (p >= 25) return `${fmtPct(p)} — building momentum 🌱`;
+  return `${fmtPct(p)} — every click counts 👣`;
+}
+
+const FUN = {
+  confetti(tile) {
+    fxConfetti(tile);
+    return `🎉 ${plural(tasks.length, "task")} on the board!`;
+  },
+  trophies() {
+    const n = tasks.filter((t) => t.done >= t.total).length;
+    fxRain(n ? ["🏆", "🎉", "🥇", "✅", "🎊"] : ["😴", "💤", "☕"], 36);
+    return n ? `🏆 ${n} done — take a bow!` : "Nothing finished yet… coffee first ☕";
+  },
+  rockets(tile) {
+    fxRockets(tile);
+    const n = tasks.filter((t) => t.done > 0 && t.done < t.total).length;
+    return n ? `🚀 ${plural(n, "task")} in flight!` : "🚀 Launch pad is empty — press + on a task!";
+  },
+  sparkles(tile) {
+    fxSparkles(tile);
+    return overallMessage();
+  },
+};
+const TILE_ANIM = { confetti: "jelly", trophies: "tada", rockets: "launch", sparkles: "spin" };
+
+document.querySelectorAll(".stat[data-fun]").forEach((tile) => {
+  const go = () => {
+    const kind = tile.dataset.fun;
+    const cls = TILE_ANIM[kind];
+    if (!reduceMotion) { tile.classList.remove(cls); void tile.offsetWidth; tile.classList.add(cls); }
+    toast(FUN[kind](tile)); // particles are skipped inside particle() when reduced motion is on
+  };
+  tile.addEventListener("click", go);
+  tile.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+  tile.addEventListener("animationend", (e) => { if (e.target === tile) tile.classList.remove(TILE_ANIM[tile.dataset.fun]); });
+});
+
+// ---- calendar ----
+function renderCalendar() {
+  const byDay = {};
+  tasks.forEach((t) => (byDay[t.created] ||= []).push(t));
+
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  $("#calTitle").textContent = calMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+  const cal = $("#cal");
+  cal.innerHTML = "";
+  const wdBase = new Date(2023, 0, 1); // a Sunday
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(wdBase); d.setDate(1 + i);
+    cal.insertAdjacentHTML("beforeend", `<div class="wd">${d.toLocaleDateString(undefined, { weekday: "narrow" })}</div>`);
+  }
+  const first = new Date(y, m, 1).getDay();
+  for (let i = 0; i < first; i++) cal.appendChild(document.createElement("div"));
+
+  const todayStr = isoDay(today0());
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  let monthCount = 0;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = isoDay(new Date(y, m, d));
+    const list = byDay[key] || [];
+    monthCount += list.length;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "day";
+    b.textContent = d;
+    if (key === todayStr) b.classList.add("today");
+    if (list.length) {
+      b.classList.add("has", list.length >= 5 ? "l3" : list.length >= 2 ? "l2" : "l1");
+      b.insertAdjacentHTML("beforeend", `<span class="cnt">${list.length}</span>`);
+      b.title = `${plural(list.length, "task")} added:\n` + list.map((t) => "• " + t.name).join("\n");
+      b.onclick = () => { view.day = view.day === key ? null : key; render(); };
+    } else {
+      b.disabled = true;
+    }
+    if (view.day === key) b.classList.add("sel");
+    cal.appendChild(b);
+  }
+  $("#calFoot").textContent = monthCount
+    ? `${plural(monthCount, "task")} added this month. Click a highlighted day to filter the list.`
+    : "No tasks added this month.";
+}
+
+$("#calPrev").onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); renderCalendar(); };
+$("#calNext").onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); renderCalendar(); };
+$("#calToday").onclick = () => { calMonth = today0(); calMonth.setDate(1); renderCalendar(); };
+
+// ---- task list ----
+const rows = new Map(); // task id -> row element, reused so bars animate smoothly
+
+function makeRow(t) {
+  const el = document.createElement("div");
+  el.className = "task";
+  el.innerHTML = `
+    <div class="row">
+      <button class="prio-btn" type="button"></button>
+      <div class="info"><div class="tname"></div><div class="meta"></div></div>
+      <div class="pct"></div>
+      <button class="icon ghost minus" title="Undo" aria-label="Undo">${MINUS_SVG}</button>
+      <button class="icon plus" title="Add ${cfg.increment_step}" aria-label="Add ${cfg.increment_step}">${PLUS_SVG}</button>
+      <button class="icon ghost del" title="Delete task" aria-label="Delete task">${CROSS_SVG}</button>
+    </div>
+    <div class="bar"><div class="fill"></div></div>`;
+  el.querySelector(".plus").onclick = (e) => step(t.id, "increment", e.currentTarget);
+  el.querySelector(".minus").onclick = () => step(t.id, "decrement");
+  el.querySelector(".del").onclick = () => remove(t.id);
+  el.querySelector(".prio-btn").onclick = (e) => openPrioMenu(t.id, e.currentTarget);
+  // Colours live on the row so the bar, its glow and the + effects all share them.
+  const [c1, c2] = barColors(t.id);
+  el.style.setProperty("--c1", c1);
+  el.style.setProperty("--c2", c2);
+  return el;
+}
+
+// SVG icons are centred exactly, unlike text glyphs whose position depends on the font.
+const PLUS_SVG = '<svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+const CHECK_SVG = '<svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const MINUS_SVG = '<svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 12h12"/></svg>';
+const CROSS_SVG = '<svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+
+// Random-looking but stable colour per task (derived from its id), so a bar
+// doesn't change colour every time the page refreshes.
+function barColors(id) {
+  let h = 2166136261;
+  for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  // final mix so similar ids still land on very different hues
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+  const hue = Math.round(((h >>> 0) / 4294967296) * 360);
+  return [`hsl(${hue} 78% 55%)`, `hsl(${(hue + 45) % 360} 85% 58%)`];
+}
+
+function updateRow(el, t) {
+  const p = pct(t);
+  const pr = prioOf(t), pb = el.querySelector(".prio-btn");
+  if (pb.dataset.p !== pr.key) {
+    pb.dataset.p = pr.key;
+    pb.innerHTML = prioIcon(pr.key);
+    pb.title = `Priority: ${pr.label} (click to change)`;
+    pb.setAttribute("aria-label", pb.title);
+  }
+  el.querySelector(".tname").innerHTML = highlight(t.name, view.q);
+  el.querySelector(".meta").innerHTML = `${t.done} / ${t.total} · ${dueInfo(t)}`;
+  el.querySelector(".pct").textContent = fmtPct(p);
+  const fill = el.querySelector(".fill");
+  requestAnimationFrame(() => { fill.style.width = p + "%"; });
+  fill.classList.toggle("complete", t.done >= t.total);
+  const plus = el.querySelector(".plus");
+  const complete = t.done >= t.total;
+  plus.disabled = complete;
+  if (plus.dataset.state !== String(complete)) {
+    plus.dataset.state = String(complete);
+    plus.innerHTML = complete ? CHECK_SVG : PLUS_SVG;
+  }
+  el.querySelector(".minus").disabled = t.done <= 0;
+}
+
+function pctBucket(t) {
+  const p = pct(t);
+  if (p >= 100) return { key: 100, label: "Completed · 100%" };
+  const b = Math.floor(p / 10) * 10;
+  return { key: b, label: `${b}% – ${b + 10}%` };
+}
+
+// All tasks that pass the search / status / priority / day filters, sorted.
+function filteredSorted() {
+  const q = view.q.trim().toLowerCase();
+  const items = tasks
+    .map((t, i) => ({ t, i }))
+    .filter(({ t }) =>
+      (!q || t.name.toLowerCase().includes(q)) &&
+      (!view.day || t.created === view.day) &&
+      (!view.prio || prioOf(t).key === view.prio) &&
+      (view.status === "all" || statusOf(t) === view.status));
+
+  const sign = view.dir === "asc" ? 1 : -1;
+  const byCreated = (a, b) => a.t.created.localeCompare(b.t.created) || a.i - b.i; // same day: order added
+  items.sort((a, b) => {
+    if (view.sort === "name") return sign * a.t.name.localeCompare(b.t.name, undefined, { sensitivity: "base", numeric: true });
+    if (view.sort === "priority") return sign * (prioOf(a.t).rank - prioOf(b.t).rank) || -byCreated(a, b); // ties: newest first
+    return sign * byCreated(a, b);
+  });
+  return items;
+}
+
+function groupItems(items) {
+  if (view.group === "none") return [{ label: null, items }];
+  const groups = new Map();
+  items.forEach((it) => {
+    let g;
+    if (view.group === "date") g = { key: it.t.created, label: friendlyDate(it.t.created) };
+    else if (view.group === "priority") { const p = prioOf(it.t); g = { key: -p.rank, label: p.label, prio: p.key }; }
+    else g = pctBucket(it.t);
+    if (!groups.has(g.key)) groups.set(g.key, { ...g, items: [] });
+    groups.get(g.key).items.push(it);
+  });
+  // Newest dates first / highest percentage first / highest priority first.
+  return [...groups.values()].sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
+}
+
+function renderList() {
+  const list = $("#list");
+  // Drop rows of deleted tasks.
+  const ids = new Set(tasks.map((t) => t.id));
+  rows.forEach((el, id) => { if (!ids.has(id)) rows.delete(id); });
+
+  // Active filter chips (calendar day, dashboard priority).
+  const chips = [];
+  if (view.day) chips.push(`<span class="chip" data-clear="day">Added on ${parseDay(view.day).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}<button type="button" title="Clear date filter">&times;</button></span>`);
+  $("#prioFilter").value = view.prio || ""; // keep dropdown in sync with the dashboard strip
+  $("#dayChip").innerHTML = chips.join(" ");
+  $("#dayChip").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    view[b.parentElement.dataset.clear] = null; view.page = 1; render();
+  }));
+
+  const pager = $("#pager");
+  if (!tasks.length) {
+    list.innerHTML = '<div class="empty">No tasks yet. Add one below or import a file.</div>';
+    pager.innerHTML = "";
+    return;
+  }
+
+  const items = filteredSorted();
+  const size = cfg.page_size || 25;
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  view.page = Math.min(Math.max(1, view.page), pages);
+  const pageItems = items.slice((view.page - 1) * size, view.page * size);
+
+  const frag = document.createDocumentFragment();
+  groupItems(pageItems).forEach((g) => {
+    if (g.label) {
+      const avg = g.items.reduce((a, { t }) => a + pct(t), 0) / g.items.length;
+      const h = document.createElement("div");
+      h.className = "ghead";
+      h.innerHTML = (g.prio ? prioIcon(g.prio) : "") + `<span>${esc(g.label)}</span><span class="n">${g.items.length}</span>` +
+        (view.group === "date" || view.group === "priority" ? `<span class="n">${fmtPct(avg)} avg</span>` : "");
+      frag.appendChild(h);
+    }
+    g.items.forEach(({ t }) => {
+      let el = rows.get(t.id);
+      if (!el) { el = makeRow(t); rows.set(t.id, el); }
+      updateRow(el, t);
+      frag.appendChild(el);
+    });
+  });
+  list.replaceChildren(frag);
+  if (!items.length) list.innerHTML = '<div class="empty">No tasks match these filters.</div>';
+  renderPager(items.length, pages, size);
+}
+
+function renderPager(count, pages, size) {
+  const pager = $("#pager");
+  if (!count) { pager.innerHTML = ""; return; }
+  const from = (view.page - 1) * size + 1, to = Math.min(count, view.page * size);
+  let html = `<span class="info">Showing ${from}–${to} of ${count}${count < tasks.length ? ` (filtered from ${tasks.length})` : ""}</span>`;
+  if (pages > 1) {
+    // 1 … 4 5 [6] 7 8 … 20
+    const nums = new Set([1, pages]);
+    for (let p = view.page - 2; p <= view.page + 2; p++) if (p >= 1 && p <= pages) nums.add(p);
+    // Don't hide a single page behind "…" — just show it.
+    [...nums].forEach((p) => { if (nums.has(p + 2) && !nums.has(p + 1)) nums.add(p + 1); });
+    const sorted = [...nums].sort((a, b) => a - b);
+    html += `<button type="button" data-p="${view.page - 1}" ${view.page === 1 ? "disabled" : ""}>&#8249; Prev</button>`;
+    sorted.forEach((p, i) => {
+      if (i && p - sorted[i - 1] > 1) html += `<span class="gap">…</span>`;
+      html += `<button type="button" data-p="${p}" class="${p === view.page ? "cur" : ""}">${p}</button>`;
+    });
+    html += `<button type="button" data-p="${view.page + 1}" ${view.page === pages ? "disabled" : ""}>Next &#8250;</button>`;
+  }
+  pager.innerHTML = html;
+  pager.querySelectorAll("button[data-p]").forEach((b) => b.addEventListener("click", () => {
+    view.page = +b.dataset.p;
+    renderList();
+    if ($("#list").getBoundingClientRect().top < 0) $("#list").closest(".card").scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+}
+
+// ---- priority strip on the dashboard ----
+function renderStrip() {
+  const strip = $("#pstrip");
+  if (!strip.children.length) {
+    strip.innerHTML = PRIOS.map((p) => `
+      <button class="pchip" type="button" data-p="${p.key}" style="--pc: var(--p-${p.key})">
+        ${prioIcon(p.key)}<span class="lbl">${p.label}</span><span class="num">0</span>
+      </button>`).join("");
+    strip.querySelectorAll(".pchip").forEach((b) => b.addEventListener("click", () => {
+      view.prio = view.prio === b.dataset.p ? null : b.dataset.p;
+      view.page = 1;
+      render();
+    }));
+  }
+  strip.querySelectorAll(".pchip").forEach((b) => {
+    const all = tasks.filter((t) => prioOf(t).key === b.dataset.p);
+    const open = all.filter((t) => t.done < t.total).length;
+    setCounter(b.querySelector(".num"), String(open));
+    b.title = `${open} open · ${all.length} total — click to ${view.prio === b.dataset.p ? "clear the filter" : "show only these"}`;
+    b.classList.toggle("active", view.prio === b.dataset.p);
+  });
+}
+
+// ---- priority picker on each task ----
+let menuTaskId = null;
+function openPrioMenu(id, btn) {
+  const menu = $("#prioMenu");
+  const t = tasks.find((x) => x.id === id);
+  if (!t) return;
+  if (menu.classList.contains("open") && menuTaskId === id) return closePrioMenu();
+  menuTaskId = id;
+  menu.innerHTML = PRIOS.map((p) =>
+    `<button type="button" role="menuitem" data-p="${p.key}" class="${prioOf(t).key === p.key ? "cur" : ""}">${prioIcon(p.key)} ${p.label}</button>`).join("");
+  menu.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setPriority(id, b.dataset.p)));
+  const r = btn.getBoundingClientRect();
+  menu.classList.add("open");
+  const mh = menu.offsetHeight;
+  menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + "px";
+  menu.style.top = (r.bottom + mh + 8 > innerHeight ? r.top - mh - 4 : r.bottom + 4) + "px";
+  menu.querySelector("button.cur")?.focus();
+}
+function closePrioMenu() { $("#prioMenu").classList.remove("open"); menuTaskId = null; }
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#prioMenu") && !e.target.closest(".prio-btn")) closePrioMenu();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePrioMenu(); });
+addEventListener("scroll", closePrioMenu, { passive: true });
+
+async function setPriority(id, key) {
+  closePrioMenu();
+  const t = tasks.find((x) => x.id === id);
+  if (!t || t.priority === key) return;
+  const before = t.priority;
+  t.priority = key;
+  render();
+  try { Object.assign(t, await api("POST", `/api/tasks/${id}/priority`, { priority: key })); }
+  catch (err) { t.priority = before; toast(err.message, true); }
+  render();
+}
+
+function render() {
+  renderSummary();
+  renderStrip();
+  renderCalendar();
+  renderList();
+}
+
+// ---- toolbar ----
+function syncToolbar() {
+  $("#status").value = view.status;
+  $("#group").value = view.group;
+  $("#sort").value = view.sort;
+  $("#dir").classList.toggle("desc", view.dir === "desc");
+  const dirLabel = view.sort === "name"
+    ? (view.dir === "asc" ? "A → Z" : "Z → A")
+    : view.sort === "priority"
+      ? (view.dir === "asc" ? "Highest first" : "Lowest first")
+      : (view.dir === "asc" ? "Oldest first" : "Newest first");
+  $("#dir").title = `${dirLabel} (click to reverse)`;
+}
+$("#q").addEventListener("input", (e) => { view.q = e.target.value; view.page = 1; renderList(); });
+$("#status").addEventListener("change", (e) => { view.status = e.target.value; view.page = 1; saveView(); renderList(); });
+$("#prioFilter").addEventListener("change", (e) => { view.prio = e.target.value || null; view.page = 1; renderStrip(); renderList(); });
+
+// Priority counts strip: hidden by default, toggle remembered per browser.
+function setStripVisible(show) {
+  $("#pstrip").hidden = !show;
+  $("#pToggle").setAttribute("aria-expanded", String(show));
+  $("#pToggle span").textContent = show ? "Hide priority counts" : "Show priority counts";
+  try { localStorage.setItem("tracker.showPrio", show ? "1" : "0"); } catch (e) {}
+}
+$("#pToggle").addEventListener("click", () => setStripVisible($("#pstrip").hidden));
+try { setStripVisible(localStorage.getItem("tracker.showPrio") === "1"); } catch (e) { setStripVisible(false); }
+$("#group").addEventListener("change", (e) => { view.group = e.target.value; saveView(); renderList(); });
+$("#sort").addEventListener("change", (e) => {
+  view.sort = e.target.value;
+  view.dir = view.sort === "created" ? "desc" : "asc"; // newest first / A→Z / highest first
+  view.page = 1;
+  saveView(); syncToolbar(); renderList();
+});
+$("#dir").addEventListener("click", () => {
+  view.dir = view.dir === "asc" ? "desc" : "asc";
+  view.page = 1;
+  saveView(); syncToolbar(); renderList();
+});
+
+// ---- progress ----
+async function step(id, dir, btn) {
+  const t = tasks.find((x) => x.id === id);
+  if (!t) return;
+  const n = cfg.increment_step;
+  const before = t.done;
+  // Optimistic update so the bar moves instantly.
+  t.done = Math.max(0, Math.min(t.total, t.done + (dir === "increment" ? n : -n)));
+  render();
+  if (dir === "increment" && btn && t.done > before) plusFx(btn, t, t.done - before);
+  try {
+    Object.assign(t, await api("POST", `/api/tasks/${id}/${dir}`, { step: n }));
+  } catch (e) { await loadTasks(); }
+  render();
+}
+
+// Little celebration on every + click: button pop, ripple, "+1" floating up,
+// a spray of dots in the task's colour, a glow on the bar. Confetti at 100%.
+function plusFx(btn, t, added) {
+  const row = btn.closest(".task");
+  const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  if (!reduceMotion) {
+    restart(btn, "pop");
+    restart(row.querySelector(".bar"), "pulse");
+    restart(row.querySelector(".pct"), "flash");
+  }
+  if (reduceMotion) return;
+
+  const { x, y } = center(btn);
+  const c1 = row.style.getPropertyValue("--c1"), c2 = row.style.getPropertyValue("--c2");
+  const fx = $("#fx");
+  const spawn = (cls, html, frames, duration, easing = "ease-out") => {
+    const el = document.createElement("div");
+    el.className = cls;
+    el.style.setProperty("--c1", c1);
+    el.innerHTML = html;
+    fx.appendChild(el);
+    el.animate(frames, { duration, easing, fill: "both" }).onfinish = () => el.remove();
+    return el;
+  };
+
+  // ripple ring
+  spawn("ripple", "", [
+    { transform: `translate(${x - 19}px, ${y - 19}px) scale(1)`, opacity: .8 },
+    { transform: `translate(${x - 19}px, ${y - 19}px) scale(2.4)`, opacity: 0 },
+  ], 550);
+
+  // floating +N, drifts a little so rapid clicks don't stack exactly
+  const drift = rand(-14, 14);
+  spawn("plusone", `+${added}`, [
+    { transform: `translate(${x - 10}px, ${y - 22}px) scale(.6)`, opacity: 0 },
+    { transform: `translate(${x - 10 + drift / 2}px, ${y - 44}px) scale(1.15)`, opacity: 1, offset: .3 },
+    { transform: `translate(${x - 10 + drift}px, ${y - 78}px) scale(1)`, opacity: 0 },
+  ], 900);
+
+  // spray of dots
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + rand(-.3, .3), d = rand(26, 46);
+    spawn("dot", "", [
+      { transform: `translate(${x - 3}px, ${y - 3}px) scale(1)`, opacity: 1, background: i % 2 ? c1 : c2 },
+      { transform: `translate(${x - 3 + Math.cos(a) * d}px, ${y - 3 + Math.sin(a) * d}px) scale(.2)`, opacity: 0, background: i % 2 ? c1 : c2 },
+    ], rand(450, 650));
+  }
+
+  // finished it? confetti + message
+  if (t.done >= t.total) {
+    fxConfetti(btn, 60);
+    toast(`🎉 "${t.name}" is complete!`);
+  }
+}
+
+// ---- delete + passcode lock ----
+function setLocked(locked) {
+  if (locked) passcode = null;
+  document.body.classList.toggle("unlocked", !locked);
+  const b = $("#lockBtn");
+  b.classList.toggle("on", !locked);
+  b.innerHTML = locked ? `${LOCK_SVG} Unlock delete` : `${UNLOCK_SVG} Lock delete`;
+}
+
+$("#lockBtn").onclick = () => {
+  if (passcode) return setLocked(true);
+  $("#pass").value = ""; $("#passErr").textContent = "";
+  $("#dlg").showModal(); $("#pass").focus();
+};
+$("#dlgCancel").onclick = () => $("#dlg").close();
+
+$("#dlgForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const code = $("#pass").value;
+  try {
+    await api("POST", "/api/unlock", { passcode: code });
+    passcode = code;
+    setLocked(false);
+    $("#dlg").close();
+  } catch (err) {
+    $("#passErr").textContent = err.message;
+    const f = $("#dlgForm"); f.classList.remove("shake"); void f.offsetWidth; f.classList.add("shake");
+    $("#pass").select();
+  }
+});
+
+async function remove(id) {
+  const t = tasks.find((x) => x.id === id);
+  if (!t || !passcode || !confirm(`Delete "${t.name}"?`)) return;
+  try {
+    await api("DELETE", `/api/tasks/${id}`, null, { "X-Passcode": passcode });
+    tasks = tasks.filter((x) => x.id !== id);
+    render();
+  } catch (err) {
+    if (err.status === 403) setLocked(true);
+    toast(err.message, true);
+  }
+}
+
+// ---- import / export ----
+$("#importBtn").onclick = () => $("#importFile").click();
+$("#importFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const ext = file.name.split(".").pop().toLowerCase();
+  if (ext !== "json" && ext !== "csv") return toast("Choose a .json or .csv file", true);
+  try {
+    const r = await api("POST", "/api/import", { format: ext, content: await file.text() });
+    await loadTasks();
+    render();
+    toast(`Imported ${file.name}: ${r.added} added, ${r.updated} updated` + (r.skipped ? `, ${r.skipped} skipped (invalid)` : ""));
+  } catch (err) { toast(err.message, true); }
+});
+// Close the export menu after picking an option or clicking elsewhere.
+document.addEventListener("click", (e) => {
+  const m = $("#exportMenu");
+  if (m.open && (!m.contains(e.target) || e.target.closest("a"))) m.open = false;
+});
+
+// ---- add task ----
+const syncPrioIcon = () => { $("#prioIcon").innerHTML = prioIcon($("#prio").value); };
+$("#prio").addEventListener("change", syncPrioIcon);
+syncPrioIcon();
+$("#form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#err").textContent = "";
+  try {
+    const t = await api("POST", "/api/tasks", {
+      name: $("#name").value, total: $("#total").value, days: $("#days").value,
+      priority: $("#prio").value,
+    });
+    tasks.push(t);
+    e.target.reset();
+    syncPrioIcon();
+    $("#name").focus();
+    render();
+  } catch (err) { $("#err").textContent = err.message; }
+});
+
+// ---- startup ----
+async function loadTasks() { tasks = await api("GET", "/api/tasks"); }
+
+(async () => {
+  try { cfg = await api("GET", "/api/config"); } catch (e) {}
+  $("#appName").textContent = cfg.app_name;
+  $("#ver").textContent = cfg.version ? "v" + cfg.version : "";
+  document.title = cfg.version ? `${cfg.app_name} v${cfg.version}` : cfg.app_name;
+  setLocked(true);
+  syncToolbar();
+  await loadTasks();
+  render();
+})();
+</script>
+</body>
+</html>

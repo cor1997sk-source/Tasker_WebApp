@@ -1,0 +1,9 @@
+{
+  "app_name": "Tracker",
+  "version": "1.0.0",
+  "passcode": "2010",
+  "host": "127.0.0.1",
+  "port": 8000,
+  "increment_step": 1,
+  "page_size": 25
+}
