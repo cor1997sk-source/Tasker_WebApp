@@ -4,8 +4,9 @@ A tiny task progress dashboard. Pure Python standard library — no `pip install
 Works on Windows and Linux with Python 3.8+.
 
 <img width="2756" height="1592" alt="image" src="https://github.com/user-attachments/assets/41e92f50-ad2d-454c-9767-ef8026739bd5" />
-## Run
 
+# Run
+Download the Repo, then
 Windows:
 
 ```
