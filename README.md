@@ -7,13 +7,14 @@ Works on Windows and Linux with Python 3.8+.
 
 # Run
 Download the Repo, then
-Windows:
+
+## on Windows:
 
 ```
 run.bat
 ```
 
-Linux / macOS:
+## Linux / macOS:
 
 ```
 chmod +x run.sh
